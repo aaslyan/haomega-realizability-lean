@@ -1,0 +1,18 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "HAomega.soundness_closed",
+    "HAomega.eval_continuous2",
+    "HAomega.soundness_continuous2",
+    "HAomega.not_decides_zero",
+    "HAomega.zeroTest_interp",
+    "HAomega.zeroTest_not_derivable"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

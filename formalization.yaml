@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Modified realizability for HA^ω with transfinite induction"
+  description: >-
+    A Lean 4 formalization of Kreisel's modified realizability for HA^ω, Heyting arithmetic
+    in all finite types, extended by transfinite induction along an arbitrary decidable
+    well-founded order ≺ on ℕ, with the matching recursor in the term language. Terms are
+    those of Gödel's System T, intrinsically typed with de Bruijn indices; formulas are
+    indexed by the type of their realizers; derivations are natural deduction with Leibniz
+    equality at every type and System T's computation rules. Proved, for every such order:
+    soundness (every closed derivation has a realizer that is the value of a closed System T
+    term); continuity (every closed System T term of type (ℕ → ℕ) → ℕ denotes a continuous
+    functional, so closed derivations at that type have continuous realizers); and that no
+    closed term decides whether a function ℕ → ℕ is identically zero, so the system does not
+    derive the true formula ∀f. ∃n. (n = 0 → ∀k. f k = 0) ∧ ((∀k. f k = 0) → n = 0).
+  authors:
+    - "Ara Aslyan"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Ara Aslyan"
+
+classification:
+  arxiv: ["math.LO"]
+  msc2020: ["03F50", "03F10", "03F30"]
+
+sources:
+  - title: "Interpretation of analysis by means of constructive functionals of finite types"
+    authors:
+      - "G. Kreisel"
+    type: "article"
+    location: "Constructivity in Mathematics (A. Heyting, ed.), North-Holland, Amsterdam, 1959, 101–128"
+    relationship: "formalizes"
+    note: "Introduces modified realizability, with realizers the functionals of finite type. soundness_closed formalizes its soundness for intuitionistic arithmetic in finite types. The extension by transfinite induction along a decidable well-founded order, with a recursor along that order, is this development's; the source does not treat it in this form."
+  - title: "Metamathematical Investigation of Intuitionistic Arithmetic and Analysis"
+    authors:
+      - "A. S. Troelstra (ed.)"
+    type: "book"
+    location: "Lecture Notes in Mathematics 344, Springer, Berlin, 1973; doi:10.1007/BFb0066739"
+    relationship: "background"
+    note: "The standard reference for HA^ω and its modified realizability. The continuity of System T functionals and the underivability of the zero test are standard consequences; the proofs here (a logical relation over an oracle, and a direct modulus argument) are this development's."
+
+status:
+  scope: >-
+    Formalized in full: the syntax of System T and of HA^ω formulas and derivations; modified
+    realizability; soundness for closed derivations; continuity of every closed System T term
+    of type (ℕ → ℕ) → ℕ, and of the realizers of closed derivations at that type; that no
+    closed term decides whether a function is identically zero; the truth and the
+    underivability of the zero test. All of it for an arbitrary decidable well-founded order
+    of transfinite induction. Not formalized: soundness for open derivations is proved
+    (HAomega.soundness) but not advertised; the axiom of choice in all finite types and other
+    principles usually validated by modified realizability; continuity at other types; any
+    particular ordinal notation system.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: []
+      framework: "Claude (Anthropic)"
+      tool_setup: >-
+        The Lean code was written by Claude, used as a coding agent working directly in the repository (editing files and running lake build), under the author's direction, as part of a larger development on modified realizability (github.com/aaslyan/modified-realizability-haomega). The specific model versions used were not recorded.
+      cost:
+        wall_time: "not tracked"
+        spend_usd: "not tracked"
+        hardware: "local machine, with cloud-hosted models"
+      prompting_notes: "not recorded"
+    - method: "agent"
+      models: ["Claude Opus 5.5"]
+      framework: "Claude Code"
+      tool_setup: >-
+        Used for the Palomar packaging: the agent ported the larger development from Lean/Mathlib v4.26.0 to v4.36.0, extracted the core (System T, formulas, derivations, realizability, extraction, soundness, continuity) and removed the case-study primitives (ordinal notations, hydras, rationals, dyadics) and their rules, replaced the fixed ε₀ order of transfinite induction by an arbitrary decidable well-founded order (TIOrder), moved the statement definitions into HAomega/Statement.lean, wrote the zero-test theorems in HAomega/Collapse.lean, added the Palomar statement files and this metadata, and ran the Comparator check, under the author's direction.
+      cost:
+        wall_time: "about two hours"
+        spend_usd: "not tracked"
+        hardware: "Linux workstation for builds and Comparator, with a cloud-hosted model"
+      prompting_notes: "n/a"
+  spend_usd: "not tracked"
+  notes: >-
+    The author chose the system, the design (intrinsically typed terms, formulas indexed by their realizer type, extraction to System T terms) and the results, and directed the agents. The agents wrote the Lean proofs. Correctness of the proofs rests on the Lean kernel and Comparator, not on review.
+
+fidelity:
+  divergences: >-
+    HA^ω is presented with natural deduction, de Bruijn indices and equality at every type as
+    a primitive with Leibniz's rule, rather than with extensional equality defined from
+    equality at type ℕ; addition is a primitive of System T. The realizer of a disjunction is
+    a numeric tag with candidates for both disjuncts. Realizability is stated over the
+    set-theoretic model of the finite types (realizers are Lean functions), and soundness
+    asserts that the realizer is the value of a closed System T term. The order of
+    transfinite induction enters the term language through a 0/1 test prec and the
+    recursor tiRec; when a recursive call is not below its argument, tiRec returns a fixed
+    default value. No other divergences known.
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "none"
+  notes: >-
+    The definitions and statements in Challenge.lean were checked during preparation against
+    the textbook definitions of HA^ω and modified realizability. The definitions are the
+    development's own (HAomega/Statement.lean), copied verbatim; that the copy is exact is a
+    source comparison. The mechanical result is Comparator's check that the six selected
+    theorems are proved and use only propext, Quot.sound and Classical.choice (only
+    zeroTest_interp uses Classical.choice).
+
+alignment:
+  namespace: "HAomega"
+  statements:
+    - source: "Soundness of modified realizability"
+      lean: "HAomega.soundness_closed"
+      module: "Challenge"
+      status: "proved"
+      note: "Every closed derivation in HA^ω + TI(≺) has a realizer that is the value of a closed System T term."
+    - source: "Continuity of System T functionals"
+      lean: "HAomega.eval_continuous2"
+      module: "Challenge"
+      status: "proved"
+      note: "Every closed term of type (ℕ → ℕ) → ℕ denotes a continuous functional; soundness_continuous2 combines this with soundness."
+    - source: "Underivability of the zero test"
+      lean: "HAomega.zeroTest_not_derivable"
+      module: "Challenge"
+      status: "proved"
+      note: "From not_decides_zero: no closed term decides whether a function is identically zero. zeroTest_interp proves the formula true."
+
+acknowledgements: "Built on Mathlib."
