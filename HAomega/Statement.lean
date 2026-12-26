@@ -406,4 +406,141 @@ def zeroTest : Formula [] (.arrow (.arrow .nat .nat) (.prod .nat
   .all (.arrow .nat .nat) (.ex .nat
     (.and (.imp (.eq (.var .here) .zero) allZero) (.imp allZero (.eq (.var .here) .zero))))
 
+/-! ## The untyped target language -/
+
+/-- The position of a variable in its context, as a numeric de Bruijn index. -/
+def Var.idx : {Γ : List Ty} → {τ : Ty} → Var Γ τ → ℕ
+  | _, _, .here => 0
+  | _, _, .there v => v.idx + 1
+
+/-- The target of compilation: an untyped λ-calculus with numeric de Bruijn indices,
+the unit value, pairs, numerals, addition, a numeric recursor, the order test, and
+recursion along `≺`. `tiRec s n d` carries `d`, the translation of the canonical value
+`Ty.dfltVal`, since an untyped program cannot rebuild a type-indexed default.
+`recFun s d x` is the guarded recursive caller that `tiRec` hands to its step; it is an
+internal form, not the image of any source term. -/
+inductive HsTm where
+  | var : ℕ → HsTm
+  | lam : HsTm → HsTm
+  | app : HsTm → HsTm → HsTm
+  | unit : HsTm
+  | pair : HsTm → HsTm → HsTm
+  | fst : HsTm → HsTm
+  | snd : HsTm → HsTm
+  | lit : ℕ → HsTm
+  | succ : HsTm → HsTm
+  | add : HsTm → HsTm → HsTm
+  | natRec : HsTm → HsTm → HsTm → HsTm
+  | prec : HsTm → HsTm → HsTm
+  | tiRec : HsTm → HsTm → HsTm → HsTm
+  | recFun : HsTm → HsTm → ℕ → HsTm
+
+/-- Values of the target. Functions are closures (code and environment). `caller s d ρ x`
+is the guarded caller of the recursion at `x`, awaiting an index `y`; `caller2 s d ρ x y`
+has received it and awaits the (contentless) witness of `y ≺ x`. -/
+inductive HsVal where
+  | nat : ℕ → HsVal
+  | unit : HsVal
+  | pair : HsVal → HsVal → HsVal
+  | clos : HsTm → List HsVal → HsVal
+  | caller : HsTm → HsTm → List HsVal → ℕ → HsVal
+  | caller2 : HsTm → HsTm → List HsVal → ℕ → ℕ → HsVal
+
+/-- **Big-step evaluation of the target**, in an environment of values indexed by
+position. Call by value. The only primitive operation beyond arithmetic is the order
+test, interpreted by the decision procedure of `≺`. The guarded caller recurses when
+the order test succeeds and returns the carried default when it fails. -/
+inductive HsEval [TIOrder] : HsTm → List HsVal → HsVal → Prop where
+  | var {i : ℕ} {ρ : List HsVal} {v : HsVal} :
+      ρ[i]? = some v → HsEval (.var i) ρ v
+  | lam {b : HsTm} {ρ : List HsVal} : HsEval (.lam b) ρ (.clos b ρ)
+  | app {f a b : HsTm} {ρ ρ' : List HsVal} {w v : HsVal} :
+      HsEval f ρ (.clos b ρ') → HsEval a ρ w → HsEval b (w :: ρ') v →
+      HsEval (.app f a) ρ v
+  | unit {ρ : List HsVal} : HsEval .unit ρ .unit
+  | pair {a b : HsTm} {ρ : List HsVal} {x y : HsVal} :
+      HsEval a ρ x → HsEval b ρ y → HsEval (.pair a b) ρ (.pair x y)
+  | fst {t : HsTm} {ρ : List HsVal} {x y : HsVal} :
+      HsEval t ρ (.pair x y) → HsEval (.fst t) ρ x
+  | snd {t : HsTm} {ρ : List HsVal} {x y : HsVal} :
+      HsEval t ρ (.pair x y) → HsEval (.snd t) ρ y
+  | lit {n : ℕ} {ρ : List HsVal} : HsEval (.lit n) ρ (.nat n)
+  | succ {t : HsTm} {ρ : List HsVal} {n : ℕ} :
+      HsEval t ρ (.nat n) → HsEval (.succ t) ρ (.nat (n + 1))
+  | add {a b : HsTm} {ρ : List HsVal} {x y : ℕ} :
+      HsEval a ρ (.nat x) → HsEval b ρ (.nat y) → HsEval (.add a b) ρ (.nat (x + y))
+  | recZero {z s n : HsTm} {ρ : List HsVal} {v : HsVal} :
+      HsEval n ρ (.nat 0) → HsEval z ρ v → HsEval (.natRec z s n) ρ v
+  | recSucc {z s n : HsTm} {ρ : List HsVal} {k : ℕ} {v : HsVal} :
+      HsEval n ρ (.nat (k + 1)) →
+      HsEval (.app (.app s (.lit k)) (.natRec z s (.lit k))) ρ v →
+      HsEval (.natRec z s n) ρ v
+  | prec {a b : HsTm} {ρ : List HsVal} {x y : ℕ} :
+      HsEval a ρ (.nat x) → HsEval b ρ (.nat y) →
+      HsEval (.prec a b) ρ (.nat (if TIOrder.lt x y then 1 else 0))
+  | tiRec {s n d : HsTm} {ρ : List HsVal} {x : ℕ} {v : HsVal} :
+      HsEval n ρ (.nat x) →
+      HsEval (.app (.app s (.lit x)) (.recFun s d x)) ρ v →
+      HsEval (.tiRec s n d) ρ v
+  | recFun {s d : HsTm} {x : ℕ} {ρ : List HsVal} :
+      HsEval (.recFun s d x) ρ (.caller s d ρ x)
+  | appRec {f a s d : HsTm} {ρ ρ' : List HsVal} {x y : ℕ} :
+      HsEval f ρ (.caller s d ρ' x) → HsEval a ρ (.nat y) →
+      HsEval (.app f a) ρ (.caller2 s d ρ' x y)
+  | appRec2 {f a s d : HsTm} {ρ ρ' : List HsVal} {x y : ℕ} {w r : HsVal} :
+      HsEval f ρ (.caller2 s d ρ' x y) → HsEval a ρ w → TIOrder.lt y x →
+      HsEval (.tiRec s (.lit y) d) ρ' r → HsEval (.app f a) ρ r
+  | appRec2Dflt {f a s d : HsTm} {ρ ρ' : List HsVal} {x y : ℕ} {w r : HsVal} :
+      HsEval f ρ (.caller2 s d ρ' x y) → HsEval a ρ w → ¬ TIOrder.lt y x →
+      HsEval d ρ' r → HsEval (.app f a) ρ r
+
+/-- Application of a target value to a target value, with result `r`: a closure call,
+or one step of the guarded caller. -/
+def HsApp [TIOrder] (v w r : HsVal) : Prop :=
+  (∃ (b : HsTm) (ρ : List HsVal), v = .clos b ρ ∧ HsEval b (w :: ρ) r)
+  ∨ (∃ (s d : HsTm) (ρ : List HsVal) (x y : ℕ),
+      v = .caller s d ρ x ∧ w = .nat y ∧ r = .caller2 s d ρ x y)
+  ∨ (∃ (s d : HsTm) (ρ : List HsVal) (x y : ℕ), v = .caller2 s d ρ x y ∧
+      ((TIOrder.lt y x ∧ HsEval (.tiRec s (.lit y) d) ρ r)
+        ∨ (¬ TIOrder.lt y x ∧ HsEval d ρ r)))
+
+/-- The target program for the canonical value `Ty.dfltVal τ`. -/
+def hsDflt : Ty → HsTm
+  | .unit => .unit
+  | .nat => .lit 0
+  | .arrow _ b => .lam (hsDflt b)
+  | .prod a b => .pair (hsDflt a) (hsDflt b)
+
+/-- **The compiler**: types are erased, typed variables become numeric indices, and
+every term former becomes the target former of the same name. -/
+def hsOf : {Γ : List Ty} → {τ : Ty} → Tm Γ τ → HsTm
+  | _, _, .var v => .var v.idx
+  | _, _, .lam t => .lam (hsOf t)
+  | _, _, .app f a => .app (hsOf f) (hsOf a)
+  | _, _, .star => .unit
+  | _, _, .pair a b => .pair (hsOf a) (hsOf b)
+  | _, _, .fst t => .fst (hsOf t)
+  | _, _, .snd t => .snd (hsOf t)
+  | _, _, .zero => .lit 0
+  | _, _, .succ t => .succ (hsOf t)
+  | _, _, .add a b => .add (hsOf a) (hsOf b)
+  | _, _, .recNat z s n => .natRec (hsOf z) (hsOf s) (hsOf n)
+  | _, _, .prec a b => .prec (hsOf a) (hsOf b)
+  | _, τ, .tiRec s n => .tiRec (hsOf s) (hsOf n) (hsDflt τ)
+
+/-- **Agreement across the type erasure**: the value `x` of type `τ` and the target
+value `v` denote the same object. Equality at `ℕ`; componentwise at products; at
+function types, applying `v` to an argument related to `x'` yields a result related
+to `x x'`. -/
+def Rel [TIOrder] : (τ : Ty) → τ.interp → HsVal → Prop
+  | .unit, _, v => v = .unit
+  | .nat, n, v => v = .nat n
+  | .prod a b, p, v => ∃ x y, v = .pair x y ∧ Rel a p.1 x ∧ Rel b p.2 y
+  | .arrow a b, f, v => ∀ x w, Rel a x w → ∃ r, HsApp v w r ∧ Rel b (f x) r
+
+/-- Related environments: every variable's value is related to the target value at
+its index. -/
+def RelEnv [TIOrder] {Γ : List Ty} (e : Env Γ) (ρ : List HsVal) : Prop :=
+  ∀ (τ : Ty) (v : Var Γ τ), ∃ w, ρ[v.idx]? = some w ∧ Rel τ (e τ v) w
+
 end HAomega

@@ -21,10 +21,12 @@ well-founded order `≺` on `ℕ`.
   (`Deriv.ti`), Leibniz equality at every type, System T's computation rules, and
   decidability of equality on `ℕ`.
 - **Realizability** (`MR φ e x`): Kreisel's modified realizability.
+- **Compilation** (`hsOf`): a compiler from System T to an untyped λ-calculus with closures
+  (`HsTm`), whose meaning is a big-step evaluation relation (`HsEval`).
 
 ## Results
 
-All six theorems are in `Challenge.lean` and are proved in the `HAomega` library.
+All ten theorems are in `Challenge.lean` and are proved in the `HAomega` library.
 
 | Theorem | Statement |
 |---|---|
@@ -34,6 +36,10 @@ All six theorems are in `Challenge.lean` and are proved in the `HAomega` library
 | `not_decides_zero` | No closed term decides whether a function `ℕ → ℕ` is identically zero. |
 | `zeroTest_interp` | `∀f. ∃n. (n = 0 → ∀k. f k = 0) ∧ ((∀k. f k = 0) → n = 0)` is true. |
 | `zeroTest_not_derivable` | HA^ω + TI(≺) does not derive it. |
+| `hsOf_correct` | The compiled program evaluates, and its value agrees with the source term's value at every type (`Rel`). |
+| `hsOf_closed_nat` | A closed program of type `ℕ` evaluates to exactly the number its source denotes, and to nothing else. |
+| `hsOf_closed_fun` | The same for a closed program of type `ℕ → ℕ` applied to a numeral. |
+| `soundness_closed_hs` | Every closed derivation has a System T realizer whose compiled program computes it. |
 
 Every theorem except `zeroTest_interp` uses only the axioms `propext` and `Quot.sound`.
 `zeroTest_interp` also uses `Classical.choice`, because the formula is an instance of the
@@ -54,6 +60,14 @@ limited principle of omniscience.
   sequence, any proposed modulus `m` is defeated by the sequence that is `1` at `m` and `0`
   elsewhere. A derivation of the zero test would have a closed realizer whose first
   component decides it.
+- **Compilation** (`HAomega/Compilation.lean`) erases types, so its correctness is a
+  logical relation `Rel τ x v` rather than an equation: equality at `ℕ`, and at function
+  types, application of the target value to related arguments gives related results.
+  The proof is an induction on the term; the `tiRec` case is a well-founded induction
+  along `≺`. The target's order test and recursion guard are interpreted by the decision
+  procedure of `≺`. Target evaluation is deterministic (`HsEval.det`), which gives the
+  uniqueness half of `hsOf_closed_nat`. Printing the target as the source text of a real
+  language, and that language's implementation, are outside the theorems.
 
 ## Origin
 

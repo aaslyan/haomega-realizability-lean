@@ -12,3 +12,4 @@ public import HAomega.Extraction
 public import HAomega.Soundness
 public import HAomega.Continuity
 public import HAomega.Collapse
+public import HAomega.Compilation

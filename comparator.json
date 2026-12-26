@@ -7,7 +7,11 @@
     "HAomega.soundness_continuous2",
     "HAomega.not_decides_zero",
     "HAomega.zeroTest_interp",
-    "HAomega.zeroTest_not_derivable"
+    "HAomega.zeroTest_not_derivable",
+    "HAomega.hsOf_correct",
+    "HAomega.hsOf_closed_nat",
+    "HAomega.hsOf_closed_fun",
+    "HAomega.soundness_closed_hs"
   ],
   "definition_names": [],
   "permitted_axioms": [
